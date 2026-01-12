@@ -91,6 +91,29 @@ modules:
       - name: csc_destination-service
         parameters:
           service-key: csc_destination-service-key
+ # SUBACCOUNT Destination Content (IMPORTANT)
+  - name: btpshesh-destination-content
+    type: com.sap.application.content
+    requires:
+      - name: csc_destination-service
+        parameters:
+          content-target: true
+      - name: shesh-api
+      - name: btpshesh_uaa-service
+    parameters:
+      content:
+        instance:
+          destinations:
+            - Name: btpshesh-approuter
+              URL: https://~{shesh-api/app-uri}
+              Authentication: OAuth2UserTokenExchange
+              ServiceInstanceName: btpshesh_uaa-service
+              HTML5.DynamicDestination: true
+              WebIDEEnabled: true
+              WebIDEUsage: odata_gen
+          existing_destinations_policy: update
+    build-parameters:
+      no-source: true
 
 resources:
   - name: btpshesh_hana-hdi-service
@@ -128,11 +151,7 @@ resources:
             - ~{shesh-api/app-protocol}://~{shesh-api/app-uri}/login/callback
             - ~{shesh-api/app-protocol}://*.applicationstudio.cloud.sap/**
             - https://~{shesh-api/app-uri}/**
-            - https://*~{shesh-api/app-uri}/**
-          
-           
-            
-            
+            - https://*~{shesh-api/app-uri}/**      
       path: ./xs-security.json
     requires:
       - name: shesh-api

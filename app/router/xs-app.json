@@ -17,7 +17,6 @@
       "authenticationType": "none",
       "csrfProtection": false
     },
-
     {
       "source": "^/(.*)$",
       "localDir": "ui5Lib"

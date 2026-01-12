@@ -1,6 +1,6 @@
 using { Northwind as northwind } from './external/Northwind';
 
-service CatalogService @(path:'app/test') {
+service UserRequestAppService @(path: 'app/ur') {
     @readonly 
    // @requires: 'authenticated-user'
     entity Products as projection on northwind.Products;
