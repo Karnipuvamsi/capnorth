@@ -1,9 +1,12 @@
+
 _schema-version: 3.3.0
 ID: btpshesh
-description: common - CF MT Application
 version: 0.3.2
+description: common - CF MT Application
+
 parameters:
   enable-parallel-deployments: true
+
 build-parameters:
   before-all:
     - builder: custom
@@ -17,6 +20,7 @@ build-parameters:
         # - npm run deploy
 
 modules:
+
   - name: btpshesh_db-deployer
     type: hdb
     path: gen/db
@@ -66,7 +70,7 @@ modules:
     description: Approuter for common
     path: app/router
     parameters:
-      keep-managed-routes: true
+      keep-existing-routes: true       # <-- fixed key
       disk-quota: 256M
       memory: 256M
     build-parameters:
@@ -91,7 +95,33 @@ modules:
       - name: csc_destination-service
         parameters:
           service-key: csc_destination-service-key
- # SUBACCOUNT Destination Content (IMPORTANT)
+
+  - name: cscsapbtpui5lib
+    type: html5
+    path: lib
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm install
+        - npm run build:cf
+      supported-platforms: []
+
+  - name: btpshesh_app-content
+    type: com.sap.application.content
+    path: .
+    requires:
+      - name: btpshesh_repo-host
+        parameters:
+          content-target: true
+    build-parameters:
+      build-result: resources
+      requires:
+        - name: cscsapbtpui5lib
+          artifacts:
+            - cscsapbtpui5lib.zip
+          target-path: resources/
+
   - name: btpshesh-destination-content
     type: com.sap.application.content
     requires:
@@ -100,6 +130,10 @@ modules:
           content-target: true
       - name: shesh-api
       - name: btpshesh_uaa-service
+      - name: btpshesh_repo-host
+        parameters:
+          service-key:
+            name: btpshesh_repo-host-key
     parameters:
       content:
         instance:
@@ -111,22 +145,56 @@ modules:
               HTML5.DynamicDestination: true
               WebIDEEnabled: true
               WebIDEUsage: odata_gen
+
+            - Name: btpshesh_repo_host
+              ServiceInstanceName: btpshesh_html5-srv
+              ServiceKeyName: btpshesh_repo-host-key
+              sap.cloud.service: csc.ui5lib
+
+            - Name: btpshesh_uaa
+              ServiceInstanceName: btpshesh_uaa-service         # <-- aligned
+              ServiceKeyName: btpshesh_uaa-service-key           # <-- aligned
+              sap.cloud.service: csc.ui5lib
+              Authentication: OAuth2UserTokenExchange
           existing_destinations_policy: update
     build-parameters:
       no-source: true
 
 resources:
+
   - name: btpshesh_hana-hdi-service
     type: com.sap.xs.hdi-container
     parameters:
       service: hana
       service-plan: hdi-shared
 
+  - name: btpshesh_repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-name: btpshesh_html5-srv
+      service-plan: app-host
+
   - name: csc_destination-service
     type: org.cloudfoundry.managed-service
     parameters:
+      config:
+        HTML5Runtime_enabled: true
+        init_data:
+          instance:
+            destinations:
+            - Authentication: NoAuthentication
+              Name: ui5
+              ProxyType: Internet
+              Type: HTTP
+              URL: https://ui5.sap.com
+            existing_destinations_policy: update
+        version: 1.0.0
       service: destination
+      service-name: csc_destination-service
       service-plan: lite
+
+  # Removed cscsapbtpui5lib_repo-host (was invalid and unused)
 
   - name: csc_connectivity-service
     type: org.cloudfoundry.managed-service
@@ -136,6 +204,9 @@ resources:
 
   - name: btpshesh_uaa-service
     type: org.cloudfoundry.managed-service
+    requires:
+        - name: shesh-api  
+
     parameters:
       service: xsuaa
       service-name: btpshesh_uaa-service
@@ -151,7 +222,4 @@ resources:
             - ~{shesh-api/app-protocol}://~{shesh-api/app-uri}/login/callback
             - ~{shesh-api/app-protocol}://*.applicationstudio.cloud.sap/**
             - https://~{shesh-api/app-uri}/**
-            - https://*~{shesh-api/app-uri}/**      
-      path: ./xs-security.json
-    requires:
-      - name: shesh-api
+            - https://*~{shesh-api/app-uri}/**
